@@ -1,0 +1,48 @@
+
+name: Build Wallpaper Zone APK
+
+'on':
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK packages
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract project
+        run: unzip -q WallpaperZone_Android_Project.zip -d project
+
+      - name: Fix color conversions
+        run: |
+          sed -i 's/Color(art.a)/Color(art.a.toULong())/g; s/Color(art.b)/Color(art.b.toULong())/g; s/Color(art.c)/Color(art.c.toULong())/g' project/app/src/main/java/com/wallpaperzone/app/MainActivity.kt
+
+      - name: Build APK
+        run: gradle --no-daemon -p project assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WallpaperZone-APK
+          path: project/app/build/outputs/apk/debug/app-debug.apk
